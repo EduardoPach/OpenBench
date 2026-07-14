@@ -338,7 +338,7 @@ class ConfirmedStreamingLatency(BaseStreamingLatency):
 class ModelTimestampBasedConfirmedStreamingLatency(BaseStreamingLatency):
     @classmethod
     def metric_name(cls) -> str:
-        return MODEL_STREAMING_LATENCY
+        return MODEL_CONFIRMED_STREAMING_LATENCY
 
     @classmethod
     def metric_components(cls) -> MetricComponents:
