@@ -193,6 +193,27 @@ class TestWDER(unittest.TestCase):
             expected_wder=0.0,
         )
 
+    def test_wder_no_aligned_words_returns_zero(self) -> None:
+        # Regression test for a division-by-zero bug in compute_metric.
+        # When no hypothesis word aligns as equal/substitute against the
+        # reference, the denominator (S + C) is 0. Here the hypothesis contains
+        # only filler words ("uh um hmm") which the English text normalizer
+        # strips to an empty transcript, so every reference word becomes a
+        # deletion and no equal/substitute pairs remain. The metric must return
+        # 0.0 instead of raising ZeroDivisionError.
+        reference_text = "a b c d e f g h i j"
+        reference_speakers = "1 1 1 1 2 2 2 2 2 2"
+        hypothesis_text = "uh um hmm"
+        hypothesis_speakers = "1 1 1"
+
+        self._compute_and_compare(
+            reference_text=reference_text,
+            reference_speakers=reference_speakers,
+            hypothesis_text=hypothesis_text,
+            hypothesis_speakers=hypothesis_speakers,
+            expected_wder=0.0,
+        )
+
     def test_wder_real_more_hyp_speakers(self) -> None:
         """Test WDER with a real example with more hypothesis speakers than reference."""
         json_path = hf_hub_download(

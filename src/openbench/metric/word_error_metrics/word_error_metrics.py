@@ -215,7 +215,11 @@ class WordDiarizationErrorRate(BaseWordErrorMetric):
         S = detail["num_substitutions_asr"]
         C = detail["num_correct_asr"]
 
-        return (Sis + Cis) / (S + C)
+        # Guard against division by zero: when no hypothesis word aligns as
+        # equal/substitute against the reference (e.g. an empty hypothesis),
+        # there are no speaker assignments to score, so there is no diarization
+        # error to report. Return 0.0, matching the WER/cpWER convention.
+        return (Sis + Cis) / (S + C) if (S + C) > 0 else 0.0
 
 
 @MetricRegistry.register_metric(
