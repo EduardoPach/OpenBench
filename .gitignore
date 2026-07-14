@@ -11,6 +11,12 @@ Signals
 .env
 **/__pycache__
 
+# Python / tooling caches
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+
 # Vscode specific
 .vscode
 

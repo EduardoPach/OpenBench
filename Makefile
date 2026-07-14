@@ -8,19 +8,14 @@ test:
 	@uv run pytest tests/ -v -p no:warnings
 
 install-pre-commit:
-	@echo "Installing pre-commit..."
-	@if [ "$$(uname)" = "Darwin" ]; then \
-		echo "Detected macOS"; \
-		which pre-commit > /dev/null || (echo "Installing pre-commit..." && brew install pre-commit && pre-commit install); \
-	elif [ "$$(uname)" = "Linux" ]; then \
-		echo "Detected Linux"; \
-		which pre-commit > /dev/null || (echo "Installing pre-commit..." && sudo apt-get update && sudo apt-get install -y pre-commit && pre-commit install); \
+	@echo "Installing pre-commit hooks..."
+	@if command -v pre-commit > /dev/null 2>&1; then \
+		pre-commit install; \
 	else \
-		echo "Unsupported OS"; \
-		exit 1; \
+		echo "pre-commit not found; running it via uvx..."; \
+		uvx pre-commit install; \
 	fi
-	@echo "pre-commit is installed."
-	@pre-commit install
+	@echo "pre-commit hooks installed."
 
 format:
 	@pre-commit run --all-files
