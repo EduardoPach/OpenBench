@@ -24,6 +24,8 @@ from .common import DiarizationOutput, DiarizationPipelineConfig
 
 __all__ = ["AWSTranscribePipeline", "AWSTranscribeConfig"]
 
+TEMP_AUDIO_DIR = Path("audio_temp")
+
 
 class AWSTranscribeSegment(BaseModel):
     speaker: str
@@ -58,8 +60,6 @@ class AWSTranscribeConfig(DiarizationPipelineConfig):
 
 
 class AWSTranscribeAPI:
-    TEMP_AUDIO_DIR = Path("audio_temp")
-
     def __init__(self, config: AWSTranscribeConfig):
         self.config = config
         self.max_retries = 10
@@ -200,10 +200,20 @@ class AWSTranscribePipeline(Pipeline):
     _config_class = AWSTranscribeConfig
     pipeline_type = PipelineType.DIARIZATION
 
-    TEMP_AUDIO_DIR = Path("audio_temp")
+    def build_pipeline(self) -> Callable[[dict[str, str]], AWSTranscribeOutput]:
+        # `AWSTranscribeAPI` only stores the config here; boto3 clients are
+        # created lazily at call time (see `AWSTranscribeAPI._get_clients`),
+        # so instantiation does not require AWS credentials. A bound method is
+        # returned (instead of e.g. a lambda) to keep the pipeline picklable
+        # for parallel execution with worker processes.
+        self.api_client = AWSTranscribeAPI(self.config)
+        return self.process_audio
 
-    def parse_input(self, input_sample: DiarizationSample) -> dict:
-        audio_path = input_sample.save_audio(output_dir=self.TEMP_AUDIO_DIR)
+    def process_audio(self, input_sample: dict[str, str]) -> AWSTranscribeOutput:
+        return self.api_client(input_sample["audio_path"])
+
+    def parse_input(self, input_sample: DiarizationSample) -> dict[str, str]:
+        audio_path = input_sample.save_audio(output_dir=TEMP_AUDIO_DIR)
         self._audio_path = audio_path
         return {"audio_path": str(audio_path)}
 
@@ -215,10 +225,3 @@ class AWSTranscribePipeline(Pipeline):
         # Remove audio from temp
         self._audio_path.unlink()
         return output
-
-    def process_audio(self, input_sample):
-        return self.api_client(input_sample["audio_path"])
-
-    def build_diarizer(self) -> Callable:
-        self.api_client = AWSTranscribeAPI(self.config)
-        return self.process_audio
