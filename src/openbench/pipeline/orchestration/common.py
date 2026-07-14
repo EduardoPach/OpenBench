@@ -10,13 +10,13 @@ from pydantic import Field
 from ...dataset import DiarizationSample
 from ...pipeline_prediction import Transcript
 from ..base import (
-    PIPELINE_REGISTRY,
     Pipeline,
     PipelineConfig,
     PipelineOutput,
     PipelineType,
 )
 from ..diarization import DiarizationOutput
+from ..pipeline_registry import PipelineRegistry
 from ..transcription import TranscriptionOutput
 
 
@@ -44,7 +44,10 @@ class OrchestrationOutput(PipelineOutput[Transcript]):
 
 
 def create_pipeline(name: str, config_dict: dict[str, Any]) -> Pipeline:
-    pipeline_cls = PIPELINE_REGISTRY[name]
+    # Resolve via PipelineRegistry so the pipeline module is imported lazily
+    # (on demand) rather than requiring it to already be in the legacy
+    # PIPELINE_REGISTRY dict.
+    pipeline_cls = PipelineRegistry.get_pipeline_class(name)
     pipeline_config_cls = pipeline_cls._config_class
     pipeline_config = pipeline_config_cls(**config_dict)
     return pipeline_cls(pipeline_config)

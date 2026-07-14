@@ -1,14 +1,22 @@
 # For licensing see accompanying LICENSE.md file.
 # Copyright (C) 2025 Argmax, Inc. All Rights Reserved.
 
+from __future__ import annotations
+
 import time
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
-from ..dataset.dataset_base import BaseSample
 from ..types import PipelineType, PredictionProtocol
+
+
+if TYPE_CHECKING:
+    # Imported lazily (annotations only): importing openbench.dataset pulls in
+    # heavy optional dependencies (pyannote, torch, ...) via its package
+    # __init__, which must not happen merely by importing openbench.pipeline.
+    from ..dataset.dataset_base import BaseSample
 
 
 ParsedInput = TypeVar("ParsedInput")

@@ -1,55 +1,18 @@
 # For licensing see accompanying LICENSE.md file.
 # Copyright (C) 2025 Argmax, Inc. All Rights Reserved.
 
-"""Pipeline alias registrations for common configurations."""
+"""Pipeline alias registrations for common configurations.
+
+Aliases are registered by pipeline class **name** (a string), not by importing
+the pipeline class. The registry resolves the class name to a module path via
+``openbench.pipeline.pipeline_index.PIPELINE_INDEX`` and imports the module
+lazily only when the alias is actually used. This keeps importing
+``openbench.pipeline`` (and CLI startup) free of heavy pipeline/SDK imports.
+"""
 
 import os
 
-from .diarization import (
-    ArgmaxOpenSourceDiarizationPipeline,
-    AWSTranscribePipeline,
-    DeepgramDiarizationPipeline,
-    ElevenLabsDiarizationPipeline,
-    NeMoSortformerPipeline,
-    PicovoicePipeline,
-    PyannoteApiPipeline,
-    PyAnnotePipeline,
-    SpeakerKitPipeline,
-)
-from .orchestration import (
-    ArgmaxOpenSourceOrchestrationPipeline,
-    DeepgramOrchestrationPipeline,
-    ElevenLabsOrchestrationPipeline,
-    NeMoMTParakeetPipeline,
-    OpenAIOrchestrationPipeline,
-    PyannoteOrchestrationPipeline,
-    WhisperKitProOrchestrationPipeline,
-    WhisperXPipeline,
-)
 from .pipeline_registry import PipelineRegistry
-from .speech_generation import (
-    ArgmaxOpenSourceSpeechGenerationPipeline,
-)
-from .streaming_transcription import (
-    AssemblyAIStreamingPipeline,
-    DeepgramStreamingPipeline,
-    FireworksStreamingPipeline,
-    GladiaStreamingPipeline,
-    OpenAIStreamingPipeline,
-)
-from .transcription import (
-    ArgmaxOpenSourceTranscriptionPipeline,
-    AssemblyAITranscriptionPipeline,
-    DeepgramTranscriptionPipeline,
-    ElevenLabsTranscriptionPipeline,
-    GroqTranscriptionPipeline,
-    NeMoTranscriptionPipeline,
-    OpenAITranscriptionPipeline,
-    PyannoteTranscriptionPipeline,
-    SpeechAnalyzerPipeline,
-    WhisperKitProTranscriptionPipeline,
-    WhisperOSSTranscriptionPipeline,
-)
 
 
 def register_pipeline_aliases() -> None:
@@ -58,7 +21,7 @@ def register_pipeline_aliases() -> None:
     ################# DIARIZATION PIPELINES #################
     PipelineRegistry.register_alias(
         "aws-diarization",
-        AWSTranscribePipeline,
+        "AWSTranscribePipeline",
         default_config={
             "out_dir": "./aws_diarization_results",
             "bucket_name": "diarization-benchmarks",
@@ -72,7 +35,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "pyannote",
-        PyAnnotePipeline,
+        "PyAnnotePipeline",
         default_config={
             "out_dir": "./pyannote_logs",
             "num_speakers": None,
@@ -87,7 +50,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "nemo-sortformer",
-        NeMoSortformerPipeline,
+        "NeMoSortformerPipeline",
         default_config={
             "out_dir": "./nemo_sortformer_logs",
             "use_float16": True,
@@ -102,7 +65,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "pyannote-api",
-        PyannoteApiPipeline,
+        "PyannoteApiPipeline",
         default_config={
             "out_dir": "./pyannoteapi",
             "timeout": 3600,
@@ -113,7 +76,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "speakerkit",
-        SpeakerKitPipeline,
+        "SpeakerKitPipeline",
         default_config={
             "out_dir": "./speakerkit-report",
             "cli_path": os.getenv("SPEAKERKIT_CLI_PATH"),
@@ -124,7 +87,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "speakerkit-sortformer-compressed",
-        SpeakerKitPipeline,
+        "SpeakerKitPipeline",
         default_config={
             "out_dir": "./speakerkit-sortformer-report",
             "cli_path": os.getenv("SPEAKERKIT_CLI_PATH"),
@@ -138,7 +101,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "argmax-oss-diarization",
-        ArgmaxOpenSourceDiarizationPipeline,
+        "ArgmaxOpenSourceDiarizationPipeline",
         default_config={
             "out_dir": "./argmax_oss_diarization_reports",
         },
@@ -151,7 +114,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "picovoice-diarization",
-        PicovoicePipeline,
+        "PicovoicePipeline",
         default_config={
             "out_dir": "./picovoice_logs",
         },
@@ -160,7 +123,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "deepgram-diarization",
-        DeepgramDiarizationPipeline,
+        "DeepgramDiarizationPipeline",
         default_config={
             "out_dir": "./deepgram_diarization_results",
             "model_version": "nova-3",
@@ -170,7 +133,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "elevenlabs-diarization",
-        ElevenLabsDiarizationPipeline,
+        "ElevenLabsDiarizationPipeline",
         default_config={
             "out_dir": "./elevenlabs_diarization_results",
             "model_id": "scribe_v2",
@@ -182,7 +145,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperx-tiny",
-        WhisperXPipeline,
+        "WhisperXPipeline",
         default_config={
             "out_dir": "./whisperx_output",
             "model_name": "tiny",
@@ -196,7 +159,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperx-large-v3-turbo",
-        WhisperXPipeline,
+        "WhisperXPipeline",
         default_config={
             "out_dir": "./whisperx_output",
             "model_name": "large-v3-turbo",
@@ -210,7 +173,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "deepgram-orchestration",
-        DeepgramOrchestrationPipeline,
+        "DeepgramOrchestrationPipeline",
         default_config={
             "out_dir": "./deepgram_orchestration_results",
             "model_version": "nova-3",
@@ -220,7 +183,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "elevenlabs-orchestration",
-        ElevenLabsOrchestrationPipeline,
+        "ElevenLabsOrchestrationPipeline",
         default_config={
             "out_dir": "./elevenlabs_orchestration_results",
             "model_id": "scribe_v2",
@@ -230,7 +193,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-tiny",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-tiny",
@@ -244,7 +207,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-large-v3",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-large-v3",
@@ -258,7 +221,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-large-v3-turbo",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-large-v3-v20240930",
@@ -272,7 +235,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-large-v3-turbo-compressed",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-large-v3-v20240930_626MB",
@@ -286,7 +249,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-parakeet-v2",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v2",
@@ -300,7 +263,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-parakeet-v2-compressed",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v2_476MB",
@@ -314,7 +277,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-parakeet-v2-compressed-sortformer-compressed",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v2_476MB",
@@ -331,7 +294,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-parakeet-v3",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v3",
@@ -345,7 +308,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-parakeet-v3-compressed",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v3_494MB",
@@ -359,7 +322,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-orchestration-parakeet-v3-compressed-sortformer-compressed",
-        WhisperKitProOrchestrationPipeline,
+        "WhisperKitProOrchestrationPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v3_494MB",
@@ -376,7 +339,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "openai-orchestration",
-        OpenAIOrchestrationPipeline,
+        "OpenAIOrchestrationPipeline",
         default_config={
             "model_version": "gpt-4o-transcribe-diarize",
         },
@@ -385,7 +348,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "nemo-mt-parakeet",
-        NeMoMTParakeetPipeline,
+        "NeMoMTParakeetPipeline",
         default_config={
             "out_dir": "./nemo_mt_parakeet_logs",
             "diar_model_id": "nvidia/diar_streaming_sortformer_4spk-v2.1",
@@ -396,7 +359,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "pyannote-orchestration",
-        PyannoteOrchestrationPipeline,
+        "PyannoteOrchestrationPipeline",
         default_config={
             "out_dir": "./pyannote_orchestration_results",
             "timeout": 3600,
@@ -407,7 +370,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "argmax-oss-orchestration-tiny",
-        ArgmaxOpenSourceOrchestrationPipeline,
+        "ArgmaxOpenSourceOrchestrationPipeline",
         default_config={
             "out_dir": "./argmax_oss_orchestration_reports",
             "model_version": "tiny",
@@ -422,7 +385,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkit-tiny",
-        ArgmaxOpenSourceTranscriptionPipeline,
+        "ArgmaxOpenSourceTranscriptionPipeline",
         default_config={
             "model_version": "tiny",
             "word_timestamps": True,
@@ -436,7 +399,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkit-large-v3",
-        ArgmaxOpenSourceTranscriptionPipeline,
+        "ArgmaxOpenSourceTranscriptionPipeline",
         default_config={
             "model_version": "large-v3",
             "word_timestamps": True,
@@ -449,7 +412,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkit-large-v3-turbo",
-        ArgmaxOpenSourceTranscriptionPipeline,
+        "ArgmaxOpenSourceTranscriptionPipeline",
         default_config={
             "model_version": "large-v3-v20240930",
             "word_timestamps": True,
@@ -462,7 +425,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "speech-analyzer",
-        SpeechAnalyzerPipeline,
+        "SpeechAnalyzerPipeline",
         default_config={
             "clone_dir": "./speech_analyzer_repo",
         },
@@ -487,7 +450,7 @@ def register_pipeline_aliases() -> None:
     # to avoid HF Download Rate Limiting
     PipelineRegistry.register_alias(
         "whisperkitpro-tiny",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-tiny",
@@ -498,7 +461,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-large-v3",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-large-v3",
@@ -509,7 +472,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-large-v3-turbo",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-large-v3-v20240930",
@@ -520,7 +483,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-large-v3-turbo-compressed",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/whisperkit-pro",
             "model_variant": "openai_whisper-large-v3-v20240930_626MB",
@@ -531,7 +494,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-parakeet-v2",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v2",
@@ -542,7 +505,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-parakeet-v2-compressed",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v2_476MB",
@@ -553,7 +516,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-parakeet-v3",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v3",
@@ -564,7 +527,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-parakeet-v3-compressed",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "repo_id": "argmaxinc/parakeetkit-pro",
             "model_variant": "nvidia_parakeet-v3_494MB",
@@ -575,7 +538,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisperkitpro-local-model",
-        WhisperKitProTranscriptionPipeline,
+        "WhisperKitProTranscriptionPipeline",
         default_config={
             "model_dir": os.getenv("WHISPERKITPRO_LOCAL_MODEL_PATH"),
             "cli_path": os.getenv("WHISPERKITPRO_CLI_PATH"),
@@ -589,7 +552,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "groq-whisper-large-v3-turbo",
-        GroqTranscriptionPipeline,
+        "GroqTranscriptionPipeline",
         default_config={
             "model_id": "whisper-large-v3-turbo",
             "temperature": 0.0,
@@ -600,7 +563,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "groq-whisper-large-v3",
-        GroqTranscriptionPipeline,
+        "GroqTranscriptionPipeline",
         default_config={
             "model_id": "whisper-large-v3",
             "temperature": 0.0,
@@ -613,7 +576,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "openai-transcription",
-        OpenAITranscriptionPipeline,
+        "OpenAITranscriptionPipeline",
         default_config={
             "out_dir": "./openai_keywords_results",
             "model_version": "whisper-1",
@@ -624,7 +587,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisper-tiny-oss-transcription",
-        WhisperOSSTranscriptionPipeline,
+        "WhisperOSSTranscriptionPipeline",
         default_config={
             "out_dir": "./whisper_oss_results",
             "model_version": "tiny",
@@ -636,7 +599,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisper-base-oss-transcription",
-        WhisperOSSTranscriptionPipeline,
+        "WhisperOSSTranscriptionPipeline",
         default_config={
             "out_dir": "./whisper_oss_results",
             "model_version": "base",
@@ -648,7 +611,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisper-large-v2-oss-transcription",
-        WhisperOSSTranscriptionPipeline,
+        "WhisperOSSTranscriptionPipeline",
         default_config={
             "out_dir": "./whisper_oss_results",
             "model_version": "large-v2",
@@ -660,7 +623,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisper-large-v3-oss-transcription",
-        WhisperOSSTranscriptionPipeline,
+        "WhisperOSSTranscriptionPipeline",
         default_config={
             "out_dir": "./whisper_oss_results",
             "model_version": "large-v3",
@@ -672,7 +635,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "whisper-turbo-oss-transcription",
-        WhisperOSSTranscriptionPipeline,
+        "WhisperOSSTranscriptionPipeline",
         default_config={
             "out_dir": "./whisper_oss_results",
             "model_version": "large-v3-turbo",
@@ -684,7 +647,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "deepgram-transcription",
-        DeepgramTranscriptionPipeline,
+        "DeepgramTranscriptionPipeline",
         default_config={
             "out_dir": "./deepgram_keywords_results",
             "model_version": "nova-3",
@@ -695,7 +658,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "nemo-transcription-ctc-large",
-        NeMoTranscriptionPipeline,
+        "NeMoTranscriptionPipeline",
         default_config={
             "out_dir": "./nemo_keywords_results",
             "nemo_model_file": "nvidia/stt_en_fastconformer_ctc_large",
@@ -713,7 +676,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "assemblyai-transcription",
-        AssemblyAITranscriptionPipeline,
+        "AssemblyAITranscriptionPipeline",
         default_config={
             "model_version": "universal",
             "use_keywords": False,
@@ -723,7 +686,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "elevenlabs-transcription",
-        ElevenLabsTranscriptionPipeline,
+        "ElevenLabsTranscriptionPipeline",
         default_config={
             "model_id": "scribe_v2",
             "use_keywords": False,
@@ -733,7 +696,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "pyannote-transcription",
-        PyannoteTranscriptionPipeline,
+        "PyannoteTranscriptionPipeline",
         default_config={
             "out_dir": "./pyannote_transcription_results",
             "timeout": 3600,
@@ -746,7 +709,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "argmax-oss-speech-generation",
-        ArgmaxOpenSourceSpeechGenerationPipeline,
+        "ArgmaxOpenSourceSpeechGenerationPipeline",
         default_config={
             "out_dir": "./speech_generation_results",
             "speaker": "aiden",
@@ -770,7 +733,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "deepgram-streaming",
-        DeepgramStreamingPipeline,
+        "DeepgramStreamingPipeline",
         default_config={
             "sample_rate": 16000,
             "channels": 1,
@@ -784,7 +747,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "fireworks-streaming",
-        FireworksStreamingPipeline,
+        "FireworksStreamingPipeline",
         default_config={
             "sample_rate": 16000,
             "channels": 1,
@@ -798,7 +761,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "gladia-streaming",
-        GladiaStreamingPipeline,
+        "GladiaStreamingPipeline",
         default_config={
             "sample_rate": 16000,
             "channels": 1,
@@ -811,7 +774,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "openai-streaming",
-        OpenAIStreamingPipeline,
+        "OpenAIStreamingPipeline",
         default_config={
             "sample_rate": 16000,
             "channels": 1,
@@ -825,7 +788,7 @@ def register_pipeline_aliases() -> None:
 
     PipelineRegistry.register_alias(
         "assemblyai-streaming",
-        AssemblyAIStreamingPipeline,
+        "AssemblyAIStreamingPipeline",
         default_config={
             "sample_rate": 16000,
             "channels": 1,

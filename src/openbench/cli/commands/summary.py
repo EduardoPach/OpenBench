@@ -36,7 +36,9 @@ def create_pipeline_table() -> Table:
             if PipelineRegistry.is_alias(name):
                 # Get the class name for this alias
                 alias_info = PipelineRegistry.get_alias_info(name)
-                class_name = alias_info.pipeline_class.__name__
+                # Use the class *name* (no import) rather than resolving the class,
+                # so `summary` stays free of heavy pipeline/SDK imports.
+                class_name = alias_info.pipeline_class_name
                 if class_name not in class_to_aliases:
                     class_to_aliases[class_name] = []
                 class_to_aliases[class_name].append((name, alias_info.description or "No description available"))
