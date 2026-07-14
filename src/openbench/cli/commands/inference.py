@@ -98,6 +98,25 @@ def get_dummy_sample(
             extra_info={},
             reference=Transcript.from_words_info(words=["dummy"]),
         )
+    else:
+        # Any pipeline type not handled above (e.g. SPEECH_GENERATION) has no
+        # audio-driven dummy sample: SPEECH_GENERATION synthesizes audio from
+        # text rather than consuming an audio file, so it is not supported by
+        # the `inference` command. Fail loudly instead of returning None and
+        # letting `pipeline(sample)` blow up opaquely downstream.
+        supported = ", ".join(
+            pt.value
+            for pt in (
+                PipelineType.TRANSCRIPTION,
+                PipelineType.DIARIZATION,
+                PipelineType.ORCHESTRATION,
+                PipelineType.STREAMING_TRANSCRIPTION,
+            )
+        )
+        raise typer.BadParameter(
+            f"The 'inference' command does not support pipeline type '{pipeline_type.value}'. "
+            f"Supported pipeline types are: {supported}."
+        )
 
 
 def inference(

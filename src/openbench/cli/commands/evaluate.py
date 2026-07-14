@@ -5,9 +5,10 @@
 
 import os
 import sys
+import traceback
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import hydra
 import typer
@@ -111,9 +112,33 @@ def load_evaluation_config(
         sys.exit(1)
 
 
+def _report_result(result: BenchmarkResult, output_dir: Path, verbose: bool) -> None:
+    """Report the outcome of a benchmark run to the user.
+
+    Shared by both evaluation modes so the success/no-result messaging stays
+    consistent. ``output_dir`` is the directory the CLI created and chdir'd into
+    for this run (see ``evaluate``); results are written there.
+    """
+    if result:
+        typer.echo("✅ Evaluation completed successfully!")
+        if verbose:
+            typer.echo(f"📊 Results saved to: {output_dir}")
+    else:
+        typer.echo("⚠️  Evaluation completed but no results were returned", err=True)
+
+
+def _fail(error: Exception, verbose: bool) -> NoReturn:
+    """Report a failed evaluation and exit. Shared by both evaluation modes."""
+    typer.echo(f"❌ Evaluation failed: {error}", err=True)
+    if verbose:
+        typer.echo(f"📋 Full traceback:\n{traceback.format_exc()}", err=True)
+    sys.exit(1)
+
+
 def run_config_file_mode(
     evaluation_config_path: Path,
     evaluation_config_overrides: list[str] | None,
+    output_dir: Path,
     verbose: bool,
 ) -> BenchmarkResult:
     """Run evaluation using a config file."""
@@ -131,15 +156,22 @@ def run_config_file_mode(
             typer.echo("❌ No pipeline configuration found in evaluation config", err=True)
             sys.exit(1)
 
-        pipeline_class_name, pipeline_config = list(config.pipeline_config.items())[0]
+        # Build every pipeline declared in the config. BenchmarkRunner accepts and
+        # iterates a list of pipelines (handling per-pipeline types, datasets and
+        # metrics internally), so we pass the full set rather than just the first.
+        pipeline_names = list(config.pipeline_config.keys())
+        if len(pipeline_names) > 1:
+            typer.echo(f"🔧 Evaluating {len(pipeline_names)} pipelines: {', '.join(pipeline_names)}")
 
-        # Create pipeline
-        typer.echo(f"🔧 Creating pipeline: {pipeline_class_name}")
-        pipeline = PipelineRegistry.create_pipeline(name=pipeline_class_name, config=pipeline_config)
-        benchmark_runner = BenchmarkRunner(config=benchmark_config, pipelines=[pipeline])
+        pipelines = []
+        for pipeline_class_name, pipeline_config in config.pipeline_config.items():
+            typer.echo(f"🔧 Creating pipeline: {pipeline_class_name}")
+            pipelines.append(PipelineRegistry.create_pipeline(name=pipeline_class_name, config=pipeline_config))
+
+        benchmark_runner = BenchmarkRunner(config=benchmark_config, pipelines=pipelines)
 
         if verbose:
-            typer.echo(f"✅ Pipeline: {pipeline_class_name}")
+            typer.echo(f"✅ Pipelines: {pipeline_names}")
             typer.echo(f"✅ Datasets: {list(benchmark_config.datasets.keys())}")
             typer.echo(f"✅ Metrics: {list(benchmark_config.metrics.keys())}")
             typer.echo(f"✅ WandB: {'enabled' if benchmark_config.wandb_config.is_active else 'disabled'}")
@@ -147,24 +179,11 @@ def run_config_file_mode(
         typer.echo("🚀 Starting evaluation...")
         result = benchmark_runner.run()
 
-        if result:
-            typer.echo("✅ Evaluation completed successfully!")
-            if verbose:
-                typer.echo(
-                    f"📊 Results saved to: {result.output_dir if hasattr(result, 'output_dir') else 'current directory'}"
-                )
-        else:
-            typer.echo("⚠️  Evaluation completed but no results were returned", err=True)
-
+        _report_result(result, output_dir, verbose)
         return result
 
     except Exception as e:
-        typer.echo(f"❌ Evaluation failed: {e}", err=True)
-        if verbose:
-            import traceback
-
-            typer.echo(f"📋 Full traceback:\n{traceback.format_exc()}", err=True)
-        sys.exit(1)
+        _fail(e, verbose)
 
 
 def run_alias_mode(
@@ -178,6 +197,7 @@ def run_alias_mode(
     use_keywords: bool | None,
     force_language: bool,
     pipeline_config: list[str] | None,
+    output_dir: Path,
     verbose: bool,
 ) -> BenchmarkResult:
     """Run evaluation using pipeline and dataset aliases."""
@@ -243,24 +263,11 @@ def run_alias_mode(
         typer.echo("🚀 Starting evaluation...")
         result = benchmark_runner.run()
 
-        if result:
-            typer.echo("✅ Evaluation completed successfully!")
-            if verbose:
-                typer.echo(
-                    f"📊 Results saved to: {result.output_dir if hasattr(result, 'output_dir') else 'current directory'}"
-                )
-        else:
-            typer.echo("⚠️  Evaluation completed but no results were returned", err=True)
-
+        _report_result(result, output_dir, verbose)
         return result
 
     except Exception as e:
-        typer.echo(f"❌ Evaluation failed: {e}", err=True)
-        if verbose:
-            import traceback
-
-            typer.echo(f"📋 Full traceback:\n{traceback.format_exc()}", err=True)
-        sys.exit(1)
+        _fail(e, verbose)
 
 
 BASE_OUTPUT_DIR = Path("outputs")
@@ -397,8 +404,9 @@ def evaluate(
             "  openbench-cli evaluate --pipeline pyannote --dataset voxconverse --metrics der jer"
         )
 
-    # Get output dir
-    output_dir = get_output_dir()
+    # Get output dir. Resolve to an absolute path now, since we chdir into it
+    # below and want to report the real location back to the user afterwards.
+    output_dir = get_output_dir().absolute()
     # Tell user which output dir is being used for the run
     typer.echo(f"📁 Output directory: {output_dir}")
 
@@ -416,7 +424,7 @@ def evaluate(
         # Validate mutually exclusive modes
         if evaluation_config_path is not None:
             typer.echo("🔧 Running with config file mode")
-            result = run_config_file_mode(evaluation_config_path, evaluation_config_overrides, verbose)
+            result = run_config_file_mode(evaluation_config_path, evaluation_config_overrides, output_dir, verbose)
         else:
             typer.echo("🔧 Running with alias mode")
             result = run_alias_mode(
@@ -430,6 +438,7 @@ def evaluate(
                 use_keywords=use_keywords,
                 force_language=force_language,
                 pipeline_config=pipeline_config,
+                output_dir=output_dir,
                 verbose=verbose,
             )
         display_result(result)
