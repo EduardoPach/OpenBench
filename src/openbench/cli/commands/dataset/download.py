@@ -85,7 +85,7 @@ def download(
             raise typer.Exit(1)
 
         # Validate that only one of sample_id or audio_name is provided
-        if sample_id and audio_name:
+        if sample_id is not None and audio_name is not None:
             console.print("[red]Error: Cannot specify both --sample-id and --audio-name[/red]")
             raise typer.Exit(1)
 
@@ -112,7 +112,7 @@ def download(
                 raise typer.Exit(1)
 
         # Set output directory
-        if output_dir:
+        if output_dir is not None:
             output_path = Path(output_dir)
         else:
             output_path = Path("downloaded_datasets") / dataset_name
@@ -120,9 +120,9 @@ def download(
         output_path.mkdir(parents=True, exist_ok=True)
 
         # Download based on the specified options
-        if sample_id:
+        if sample_id is not None:
             _download_sample_by_id(dataset, sample_id, output_path)
-        elif audio_name:
+        elif audio_name is not None:
             _download_sample_by_audio_name(dataset, audio_name, output_path)
         else:
             _download_full_dataset(dataset, output_path)
@@ -134,17 +134,22 @@ def download(
         raise typer.Exit(1)
 
 
-def _download_full_dataset(dataset: type[BaseDataset], output_path: Path) -> None:
-    """Download the entire dataset."""
-    console.print(f"[blue]Downloading full dataset to {output_path}[/blue]")
-
-    # Create subdirectories for different data types
+def _create_output_subdirs(output_path: Path) -> tuple[Path, Path, Path]:
+    """Create the audio, metadata, and reference subdirectories under `output_path`."""
     audio_dir = output_path / "audio"
     metadata_dir = output_path / "metadata"
     reference_dir = output_path / "reference"
     audio_dir.mkdir(exist_ok=True)
     metadata_dir.mkdir(exist_ok=True)
     reference_dir.mkdir(exist_ok=True)
+    return audio_dir, metadata_dir, reference_dir
+
+
+def _download_full_dataset(dataset: BaseDataset, output_path: Path) -> None:
+    """Download the entire dataset."""
+    console.print(f"[blue]Downloading full dataset to {output_path}[/blue]")
+
+    audio_dir, metadata_dir, reference_dir = _create_output_subdirs(output_path)
 
     # Download all samples
     for i in range(len(dataset)):
@@ -152,7 +157,7 @@ def _download_full_dataset(dataset: type[BaseDataset], output_path: Path) -> Non
         _save_sample(sample, audio_dir, metadata_dir, reference_dir, i)
 
 
-def _download_sample_by_id(dataset: type[BaseDataset], sample_id: int, output_path: Path) -> None:
+def _download_sample_by_id(dataset: BaseDataset, sample_id: int, output_path: Path) -> None:
     """Download a specific sample by sample ID."""
     if sample_id >= len(dataset):
         console.print(f"[red]Error: Sample ID {sample_id} is out of range (0-{len(dataset) - 1})[/red]")
@@ -160,19 +165,13 @@ def _download_sample_by_id(dataset: type[BaseDataset], sample_id: int, output_pa
 
     console.print(f"[blue]Downloading sample {sample_id} to {output_path}[/blue]")
 
-    # Create subdirectories
-    audio_dir = output_path / "audio"
-    metadata_dir = output_path / "metadata"
-    reference_dir = output_path / "reference"
-    audio_dir.mkdir(exist_ok=True)
-    metadata_dir.mkdir(exist_ok=True)
-    reference_dir.mkdir(exist_ok=True)
+    audio_dir, metadata_dir, reference_dir = _create_output_subdirs(output_path)
 
     sample = dataset[sample_id]
     _save_sample(sample, audio_dir, metadata_dir, reference_dir, sample_id)
 
 
-def _download_sample_by_audio_name(dataset: type[BaseDataset], audio_name: str, output_path: Path) -> None:
+def _download_sample_by_audio_name(dataset: BaseDataset, audio_name: str, output_path: Path) -> None:
     """Download a specific sample by audio name."""
     console.print(f"[blue]Searching for audio file '{audio_name}'...[/blue]")
 
@@ -189,19 +188,13 @@ def _download_sample_by_audio_name(dataset: type[BaseDataset], audio_name: str, 
 
     console.print(f"[blue]Found audio file at index {found_idx}, downloading to {output_path}[/blue]")
 
-    # Create subdirectories
-    audio_dir = output_path / "audio"
-    metadata_dir = output_path / "metadata"
-    reference_dir = output_path / "reference"
-    audio_dir.mkdir(exist_ok=True)
-    metadata_dir.mkdir(exist_ok=True)
-    reference_dir.mkdir(exist_ok=True)
+    audio_dir, metadata_dir, reference_dir = _create_output_subdirs(output_path)
 
     sample = dataset[found_idx]
     _save_sample(sample, audio_dir, metadata_dir, reference_dir, found_idx)
 
 
-def _save_sample(sample: type[BaseSample], audio_dir: Path, metadata_dir: Path, reference_dir: Path, idx: int) -> None:
+def _save_sample(sample: BaseSample, audio_dir: Path, metadata_dir: Path, reference_dir: Path, idx: int) -> None:
     """Save a sample to disk."""
 
     # Save audio file
