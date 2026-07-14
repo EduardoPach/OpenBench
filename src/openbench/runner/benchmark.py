@@ -18,6 +18,7 @@ from .config import BenchmarkConfig
 from .data_models import (
     BenchmarkResult,
     DiarizationSampleResult,
+    FailedSample,
     GlobalResult,
     SpeechGenerationSampleResult,
     TaskResult,
@@ -92,7 +93,15 @@ class BenchmarkRunner:
         dataset_name: str,
         metrics_dict: dict,
         dataset_length: int,
-    ) -> ProcessingResult:
+    ) -> ProcessingResult | FailedSample:
+        """Process a single sample.
+
+        On success returns a ``ProcessingResult``. If the pipeline raises, behavior
+        depends on ``config.on_sample_failure``:
+        - ``"raise"`` (default): re-raise as ``RuntimeError``, preserving prior behavior.
+        - ``"skip"``: log the error and return a ``FailedSample`` marker instead of raising,
+          so the sample is excluded from metrics/results and (in parallel mode) the pool survives.
+        """
         sample_id, sample = sample_and_id
         try:
             output = pipeline(sample)
@@ -101,6 +110,14 @@ class BenchmarkRunner:
                 f"Failed to process sample {sample_id} ({sample.audio_name}) "
                 f"from dataset {dataset_name} with pipeline {pipeline.__class__.__name__}: {e}"
             )
+            if self.config.on_sample_failure == "skip":
+                return FailedSample(
+                    dataset_name=dataset_name,
+                    sample_id=sample_id,
+                    audio_name=sample.audio_name,
+                    pipeline_name=pipeline.__class__.__name__,
+                    error=str(e),
+                )
             raise RuntimeError(f"Pipeline execution failed on sample {sample_id} ({sample.audio_name}): {e}") from e
 
         # For speech-generation pipelines the sample has no real input audio
@@ -189,6 +206,19 @@ class BenchmarkRunner:
 
         return ProcessingResult(sample_result, task_results, sample_id, logging_string)
 
+    @staticmethod
+    def _log_failure_summary(failed_samples: list[FailedSample], scope: str) -> None:
+        """Log a clear summary of the samples that failed and were skipped."""
+        if not failed_samples:
+            return
+        lines = [f"{len(failed_samples)} sample(s) failed and were skipped {scope}:"]
+        for failure in failed_samples:
+            lines.append(
+                f"  - sample {failure.sample_id} ({failure.audio_name}) "
+                f"[{failure.dataset_name} / {failure.pipeline_name}]: {failure.error}"
+            )
+        logger.warning("\n".join(lines))
+
     def _run_pipeline_on_dataset_parallel(
         self,
         pipeline: Pipeline,
@@ -198,6 +228,7 @@ class BenchmarkRunner:
         list[DiarizationSampleResult | TranscriptionSampleResult],
         list[TaskResult],
         list[GlobalResult],
+        list[FailedSample],
     ]:
         """
         Parallel version of _run_pipeline_on_dataset using multiprocessing.
@@ -250,6 +281,11 @@ class BenchmarkRunner:
                 pool.terminate()
                 raise
 
+        # In skip mode, workers return FailedSample markers instead of raising so the
+        # pool survives. Separate them from the successful ProcessingResults.
+        failed_samples = [r for r in results if isinstance(r, FailedSample)]
+        results = [r for r in results if not isinstance(r, FailedSample)]
+
         # Sort results by sample_id to maintain order
         results.sort(key=lambda x: x.sample_id)
 
@@ -260,6 +296,8 @@ class BenchmarkRunner:
         # Log results
         for result in results:
             logger.info(result.metrics_string)
+
+        self._log_failure_summary(failed_samples, scope=f"on dataset {dataset_name}")
 
         # Now update the metrics in the main process
         for metric in metrics_dict.values():
@@ -287,7 +325,7 @@ class BenchmarkRunner:
             pipeline_name=pipeline.__class__.__name__,
         )
 
-        return per_sample_results, per_task_results, global_results
+        return per_sample_results, per_task_results, global_results, failed_samples
 
     def _run_pipeline_on_dataset(
         self,
@@ -298,9 +336,11 @@ class BenchmarkRunner:
         list[DiarizationSampleResult | TranscriptionSampleResult],
         list[TaskResult],
         list[GlobalResult],
+        list[FailedSample],
     ]:
         per_sample_results: list[DiarizationSampleResult | TranscriptionSampleResult] = []
         per_task_results: list[TaskResult] = []
+        failed_samples: list[FailedSample] = []
 
         metrics_dict = self._get_metrics(pipeline)
         dataset_length = len(dataset)
@@ -313,17 +353,25 @@ class BenchmarkRunner:
                 metrics_dict=metrics_dict,
                 dataset_length=dataset_length,
             )
+            # In skip mode a failed sample yields a FailedSample marker instead of raising.
+            # Record it and continue so its metrics/results are excluded from the run.
+            if isinstance(processing_result, FailedSample):
+                failed_samples.append(processing_result)
+                continue
+
             per_sample_results.append(processing_result.sample_result)
             per_task_results.extend(processing_result.task_results)
 
             logger.info(processing_result.metrics_string)
+
+        self._log_failure_summary(failed_samples, scope=f"on dataset {dataset_name}")
 
         global_results = get_global_results(
             metrics_dict=metrics_dict,
             dataset_name=dataset_name,
             pipeline_name=pipeline.__class__.__name__,
         )
-        return per_sample_results, per_task_results, global_results
+        return per_sample_results, per_task_results, global_results, failed_samples
 
     def run(self) -> BenchmarkResult:
         """
@@ -332,6 +380,7 @@ class BenchmarkRunner:
         per_sample_results: list[DiarizationSampleResult | TranscriptionSampleResult] = []
         per_task_results: list[TaskResult] = []
         per_dataset_global_results: list[GlobalResult] = []
+        all_failed_samples: list[FailedSample] = []
 
         # Getting config to log to wandb
         wandb_config = self.config.get_wandb_config_to_log()
@@ -380,15 +429,19 @@ class BenchmarkRunner:
                         logger.info("Executing in sequential mode")
                         results = self._run_pipeline_on_dataset(pipeline, ds, dataset_name)
 
-                    sample_results, task_results, global_results = results
+                    sample_results, task_results, global_results, failed_samples = results
                     wandb_logger(global_results, task_results, sample_results)
 
                     per_sample_results.extend(sample_results)
                     per_task_results.extend(task_results)
                     per_dataset_global_results.extend(global_results)
+                    all_failed_samples.extend(failed_samples)
+
+        self._log_failure_summary(all_failed_samples, scope="across the benchmark run")
 
         return BenchmarkResult(
             sample_results=per_sample_results,
             task_results=per_task_results,
             global_results=per_dataset_global_results,
+            failed_samples=all_failed_samples,
         )

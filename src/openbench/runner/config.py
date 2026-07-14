@@ -1,7 +1,7 @@
 # For licensing see accompanying LICENSE.md file.
 # Copyright (C) 2025 Argmax, Inc. All Rights Reserved.
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -27,6 +27,15 @@ class BenchmarkConfig(BaseModel):
         ..., description="The metrics that will be used for each task"
     )
     datasets: dict[str, DatasetConfig] = Field(..., description="Datasets to evaluate")
+    on_sample_failure: Literal["raise", "skip"] = Field(
+        "raise",
+        description=(
+            "What to do when a pipeline raises while processing a sample. "
+            "'raise' (default) aborts the whole run, preserving previous behavior. "
+            "'skip' logs the error, records a FailedSample, excludes the sample from "
+            "metrics/results, and continues the run."
+        ),
+    )
 
     class Config:
         arbitrary_types_allowed = True

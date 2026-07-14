@@ -6,6 +6,7 @@
 import os
 import sys
 from datetime import datetime
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,13 @@ from ..command_utils import (
 
 
 PipelineConfigOptions = dict[str, dict[str, Any] | dict[str, dict[str, Any]]]
+
+
+class OnSampleFailure(str, Enum):
+    """How the runner should react when a pipeline raises on a sample."""
+
+    RAISE = "raise"
+    SKIP = "skip"
 
 
 class EvaluationConfig(BaseModel):
@@ -115,8 +123,13 @@ def run_config_file_mode(
     evaluation_config_path: Path,
     evaluation_config_overrides: list[str] | None,
     verbose: bool,
+    on_sample_failure: OnSampleFailure | None = None,
 ) -> BenchmarkResult:
-    """Run evaluation using a config file."""
+    """Run evaluation using a config file.
+
+    ``on_sample_failure`` overrides the value from the config file only when the CLI
+    flag is explicitly provided (i.e. not ``None``); otherwise the config file wins.
+    """
     if verbose:
         typer.echo("🚀 Starting evaluation with config file...")
         typer.echo(f"✅ Config file: {evaluation_config_path}")
@@ -126,6 +139,12 @@ def run_config_file_mode(
     try:
         config = load_evaluation_config(evaluation_config_path, evaluation_config_overrides)
         benchmark_config = config.benchmark_config
+
+        # CLI override only applies when explicitly provided; otherwise keep the config value.
+        if on_sample_failure is not None:
+            benchmark_config.on_sample_failure = on_sample_failure.value
+            if verbose:
+                typer.echo(f"✅ On sample failure: {benchmark_config.on_sample_failure} (override)")
 
         if not config.pipeline_config:
             typer.echo("❌ No pipeline configuration found in evaluation config", err=True)
@@ -179,8 +198,13 @@ def run_alias_mode(
     force_language: bool,
     pipeline_config: list[str] | None,
     verbose: bool,
+    on_sample_failure: OnSampleFailure | None = None,
 ) -> BenchmarkResult:
-    """Run evaluation using pipeline and dataset aliases."""
+    """Run evaluation using pipeline and dataset aliases.
+
+    ``on_sample_failure`` defaults to ``"raise"`` when the CLI flag is not provided,
+    preserving prior behavior (alias mode has no config file to read the value from).
+    """
     try:
         # Validate cross-parameter compatibility
         typer.echo("🔍 Validating configuration...")
@@ -235,7 +259,10 @@ def run_alias_mode(
             wandb_config=wandb_config,
             datasets={dataset_name: dataset_config},
             metrics={metric: {} for metric in metrics},
+            on_sample_failure=(on_sample_failure.value if on_sample_failure is not None else "raise"),
         )
+        if verbose:
+            typer.echo(f"✅ On sample failure: {benchmark_config.on_sample_failure}")
 
         # Create runner
         benchmark_runner = BenchmarkRunner(config=benchmark_config, pipelines=[pipeline])
@@ -368,6 +395,17 @@ def evaluate(
             "`-pc force_language=true`."
         ),
     ),
+    on_sample_failure: OnSampleFailure | None = typer.Option(
+        None,
+        "--on-sample-failure",
+        help=(
+            "What to do when a pipeline raises on a sample. 'raise' aborts the run "
+            "(default, preserving prior behavior); 'skip' logs the error, records the "
+            "failed sample, excludes it from metrics/results, and continues. "
+            "In config-file mode this overrides the config value only when explicitly "
+            "provided; in alias mode it defaults to 'raise' when omitted."
+        ),
+    ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose output"),
 ) -> None:
     """Run evaluation benchmarks.
@@ -416,7 +454,12 @@ def evaluate(
         # Validate mutually exclusive modes
         if evaluation_config_path is not None:
             typer.echo("🔧 Running with config file mode")
-            result = run_config_file_mode(evaluation_config_path, evaluation_config_overrides, verbose)
+            result = run_config_file_mode(
+                evaluation_config_path,
+                evaluation_config_overrides,
+                verbose,
+                on_sample_failure=on_sample_failure,
+            )
         else:
             typer.echo("🔧 Running with alias mode")
             result = run_alias_mode(
@@ -431,8 +474,13 @@ def evaluate(
                 force_language=force_language,
                 pipeline_config=pipeline_config,
                 verbose=verbose,
+                on_sample_failure=on_sample_failure,
             )
         display_result(result)
+
+        # Surface skipped samples to the user (details already in the log).
+        if result and result.failed_samples:
+            typer.echo(f"⚠️  {len(result.failed_samples)} sample(s) failed and were skipped; see log for details.")
 
     finally:
         # Restore original working directory

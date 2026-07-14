@@ -77,6 +77,16 @@ class SpeechGenerationSampleResult(BaseSampleResult[GeneratedAudio]):
     """
 
 
+class FailedSample(BaseModel):
+    """Structured record of a sample that failed during a benchmark run and was skipped."""
+
+    dataset_name: str = Field(..., description="The name of the dataset")
+    sample_id: int = Field(..., description="The id of the sample")
+    audio_name: str = Field(..., description="The name of the audio file")
+    pipeline_name: str = Field(..., description="The name of the pipeline")
+    error: str = Field(..., description="The error message raised while processing the sample")
+
+
 class TaskResult(BaseModel):
     """The evaluation result for a given task on a given sample of a dataset"""
 
@@ -115,3 +125,7 @@ class BenchmarkResult(BaseModel):
     )
     task_results: list[TaskResult] = Field(..., description="The results of the tasks")
     global_results: list[GlobalResult] = Field(..., description="The results of the global metrics")
+    failed_samples: list[FailedSample] = Field(
+        default_factory=list,
+        description="Samples that failed during the run and were skipped (only populated when on_sample_failure='skip')",
+    )

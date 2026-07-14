@@ -31,7 +31,9 @@ class PipelineConfig(BaseModel):
     out_dir: str = "."
     # If this variable is set to some value (n), the benchmark runner will split the work
     # across a pool of n processes. Otherwise, it will run the benchmark sequentially.
-    num_worker_processes: int = Field(None, description="Number of worker processes to use for parallel processing")
+    num_worker_processes: int | None = Field(
+        None, description="Number of worker processes to use for parallel processing"
+    )
 
     per_worker_chunk_size: int = Field(1, description="Number of samples to process in each worker at a time")
 
