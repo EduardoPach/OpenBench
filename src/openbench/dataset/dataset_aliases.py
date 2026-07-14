@@ -81,7 +81,7 @@ def register_dataset_aliases() -> None:
         description=(
             "This American Life podcast dataset. "
             "To use this dataset recreate it using the `download_dataset.py` script in the common/ directory in OpenBench repository. "
-            "We are not allowe to distribute it since the audios from https://www.thisamericanlife.org/ don't mention any license. "
+            "We are not allowed to distribute it since the audios from https://www.thisamericanlife.org/ don't mention any license. "
             "Once you do that you can set the `AMERICAN_LIFE_PODCAST_DATASET_REPO_ID` environment variable to the repo id of the dataset you created, otherwise it will default to the private Argmax Inc. repo."
         ),
     )
@@ -304,17 +304,6 @@ def register_dataset_aliases() -> None:
             PipelineType.TRANSCRIPTION,
         },
         description="Debug version of keyword spotting dataset with only 5 samples for quick testing.",
-    )
-
-    DatasetRegistry.register_alias(
-        "common-voice",
-        DatasetConfig(
-            dataset_id="argmaxinc/common_voice_17_0-argmax_subset-400-openbench", split="test", subset="full"
-        ),
-        supported_pipeline_types={
-            PipelineType.TRANSCRIPTION,
-        },
-        description="Common Voice dataset for transcription evaluation with up to 400 samples per language this subset contains all languages",
     )
 
     DatasetRegistry.register_alias(

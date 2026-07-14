@@ -34,7 +34,7 @@ Key features include:
 - Availability of 13+ commonly used datasets (Original dataset license restrictions apply)
 
 > [!TIP]
-> Want to add your own diarization, ASR, or orchestration pipeline? Check out our [Adding a New Diarization Pipeline](#adding-a-new-diarization-pipeline) section for a step-by-step guide!
+> Want to add your own diarization, ASR, or orchestration pipeline? Check out our [Adding a New Pipeline](#adding-a-new-pipeline) section for a step-by-step guide!
 
 > [!IMPORTANT]
 > Before getting started, please note that some datasets in our [Datasets](#datasets) section require special access or have license restrictions. While we provide dataset preparation utilities in `common/download_dataset`, you'll need to procure the raw data independently for these datasets. See the dataset table for details on access requirements.
@@ -87,7 +87,7 @@ source .venv/bin/activate  # On macOS/Linux
 <details>
 <summary> Click to expand </summary>
 
-OpenBench provides a powerful command-line interface for easy interaction with the benchmarking framework. The CLI offers three main commands for different use cases:
+OpenBench provides a powerful command-line interface for easy interaction with the benchmarking framework. The CLI offers four main commands for different use cases:
 
 ### Available Commands
 
@@ -120,15 +120,22 @@ Test your pipeline on individual audio files for quick validation.
 # Run inference on a single audio file
 openbench-cli inference \
     --pipeline pyannote \
-    --audio-path path/to/audio.wav \
-    --output-path path/to/output.json
+    --audio-path path/to/audio.wav
 
-# Run inference with custom configuration
+# Enable verbose output (pipeline type, audio duration, full output path)
 openbench-cli inference \
     --pipeline pyannote \
     --audio-path path/to/audio.wav \
-    --pipeline-config '{"min_speakers": 2, "max_speakers": 5}'
+    --verbose
 ```
+
+The `inference` command accepts only these options:
+
+- `--pipeline` / `-p`: Pipeline alias to run inference on (required)
+- `--audio-path` / `-a`: Path to the audio file to run inference on (required)
+- `--verbose` / `-v`: Enable verbose output (optional)
+
+The prediction is written automatically to `inference_outputs/<pipeline>/<audio stem>/` (the audio is loaded and resampled to mono 16kHz first). There is no flag to choose the output path or to pass an inline pipeline config; pipeline configuration is defined by the pipeline alias itself.
 
 #### `summary` - Explore Available Resources
 Get an overview of all available pipelines, datasets, metrics, and their compatibility.
@@ -146,6 +153,36 @@ openbench-cli summary --disable-pipelines --disable-datasets --disable-metrics
 # Get detailed information
 openbench-cli summary --verbose
 ```
+
+#### `dataset download` - Download Datasets and Samples
+Download a full registered dataset or specific samples from it to disk.
+
+```bash
+# Download an entire dataset by alias
+openbench-cli dataset download --dataset-name voxconverse
+
+# Disambiguate the pipeline type when an alias supports more than one
+openbench-cli dataset download --dataset-name earnings21 --pipeline-type transcription
+
+# Download a single sample by index
+openbench-cli dataset download --dataset-name voxconverse --sample-id 0
+
+# Download a single sample by audio name
+openbench-cli dataset download --dataset-name voxconverse --audio-name sample_001.wav
+
+# Choose an output directory
+openbench-cli dataset download --dataset-name voxconverse --output-dir ./my_data
+```
+
+Options:
+
+- `--dataset-name` / `-d`: Name of the registered dataset alias to download (required)
+- `--pipeline-type` / `-p`: Pipeline type for the dataset; required only when the alias supports multiple pipeline types
+- `--sample-id` / `-s`: Download a specific sample by index (mutually exclusive with `--audio-name`)
+- `--audio-name` / `-a`: Download a specific sample by audio name (mutually exclusive with `--sample-id`)
+- `--output-dir` / `-o`: Output directory; defaults to `downloaded_datasets/<dataset-name>`
+
+Downloaded samples are written under the output directory in `audio/`, `reference/`, and `metadata/` subdirectories.
 
 ### CLI Features
 
@@ -166,14 +203,14 @@ export AWS_ACCESS_KEY_ID="your-access-key"
 export AWS_SECRET_ACCESS_KEY="your-secret-key"
 
 # Pyannote API
-export PYANNOTE_API_KEY="your-api-key"
+export PYANNOTE_TOKEN="your-api-key"
 
 # SpeakerKit (contact speakerkitpro@argmaxinc.com for access)
 export SPEAKERKIT_CLI_PATH="/path/to/speakerkit/cli"
 export SPEAKERKIT_API_KEY="your-api-key"
 
 # Other API-based pipelines
-export PICOVOICE_API_KEY="your-api-key"
+export PICOVOICE_ACCESS_KEY="your-api-key"
 export DEEPGRAM_API_KEY="your-api-key"
 export FIREWORKS_API_KEY="your-api-key"
 export GLADIA_API_KEY="your-api-key"
@@ -368,7 +405,7 @@ If you want to reproduce the exact dataset downloads and processing, you can use
 After installing the dependencies, you can run the dataset downloading script at `common/download_dataset.py`. For example, to download the ICSI meetings dataset, you can run:
 
 ```bash
-uv run python common/download_dataset.py --dataset icsi-meetings --hf-repo-owner <your-huggingface-username>
+uv run python common/download_dataset.py --dataset-name icsi-meetings --hf-repo-owner <your-huggingface-username>
 ```
 
 This will download the dataset and store locally at `raw_datasets/icsi-meetings` directory and upload it to the designated HuggingFace organization at `<your-huggingface-username>/icsi-meetings`. In case you only want to download and not push to HuggingFace, you can use the `--generate-only` flag.
@@ -563,24 +600,31 @@ The benchmark suite uses Hydra for configuration management, providing a flexibl
 
 ```
 config
-├── evaluation_config.yaml                      # Main evaluation configuration
+├── evaluation_config.yaml                      # Main evaluation configuration (selects a benchmark_config and one or more pipeline_configs)
 ├── benchmark_config                            # Base configurations for benchmarking
-│   ├── datasets                                # Dataset-specific configs
-│   ├── wandb_config                            # Weights & Biases logging configs
-│   └── base.yaml                               # Default benchmark_config used in evaluation_config.yaml
-└── pipeline_configs                            # Predefined pipeline configurations for ease of use
-    ├── my_pipeline
-    │   ├── base.yaml                           # Default config used in my_pipeline.yaml
-    │   └── config
-    │       ├── base.yaml                       # Default config used in MyPipeline
-    │       └── diarization_config
-    │           ├── chunking_config             # Defines different useful chunking configurations
-    │           ├── cluster_definition          # Defines different useful cluster definitions
-    │           ├── speaker_embedder_config     # Defines different useful speaker embedder configurations
-    │           ├── speaker_segmenter_config    # Defines different useful speaker segmenter configurations
-    │           └── base.yaml                   # Default diarization_config used in evaluation_config.yaml
-    ├── my_pipeline.yaml                        # Uses MyPipeline as default pipeline
-    └── pyannote.yaml                           # Defines configuration for PyAnnotePipeline
+│   ├── base.yaml                               # Default benchmark_config used in evaluation_config.yaml (selects datasets, metrics, wandb_config)
+│   ├── datasets                                # Dataset-specific configs (one yaml per dataset)
+│   ├── metrics                                 # Metric-specific configs (one yaml per metric)
+│   └── wandb_config                            # Weights & Biases logging configs (active.yaml, disabled.yaml)
+└── pipeline_configs                            # Predefined pipeline configurations, one flat yaml per pipeline
+    ├── pyannote.yaml                           # Defines configuration for PyAnnotePipeline
+    ├── WhisperX.yaml                           # Defines configuration for WhisperX
+    ├── aws-transcribe.yaml                     # Defines configuration for AWS Transcribe
+    └── ...                                     # One yaml per registered pipeline
+```
+
+Each file in `config/pipeline_configs/` is keyed by the pipeline class name and holds its config, for example `pyannote.yaml`:
+
+```yaml
+PyAnnotePipeline:
+  config:
+    out_dir: ./pyannote_logs
+    num_speakers: null
+    min_speakers: null
+    max_speakers: null
+    use_oracle_clustering: false
+    use_oracle_segmentation: false
+    use_float16: true
 ```
 
 ### Running Evaluations with Different Configurations

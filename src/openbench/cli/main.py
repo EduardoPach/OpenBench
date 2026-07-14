@@ -10,7 +10,7 @@ from openbench.cli.commands import dataset, evaluate, inference, summary
 
 app = typer.Typer(
     name="openbench-cli",
-    help="OpenBench CLI for benchmarking, currently supports transcription, diarization, diarized-transcripts (aka orchestration) and realtime-transcription",
+    help="OpenBench CLI for benchmarking, currently supports transcription, diarization, diarized-transcripts (aka orchestration), realtime-transcription (streaming) and speech-generation (TTS)",
     add_completion=False,
 )
 

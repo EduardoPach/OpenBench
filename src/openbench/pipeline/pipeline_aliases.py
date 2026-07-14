@@ -108,7 +108,7 @@ def register_pipeline_aliases() -> None:
             "timeout": 3600,
             "request_buffer": 30,
         },
-        description="Pyannote API speaker diarization pipeline. Requires API key from https://www.pyannote.ai/. Set `PYANNOTE_API_KEY` env var.",
+        description="Pyannote API speaker diarization pipeline. Requires API key from https://www.pyannote.ai/. Set `PYANNOTE_TOKEN` env var.",
     )
 
     PipelineRegistry.register_alias(
@@ -155,7 +155,7 @@ def register_pipeline_aliases() -> None:
         default_config={
             "out_dir": "./picovoice_logs",
         },
-        description="Picovoice diarization pipeline. Requires API key from https://www.picovoice.ai/. Set `PICOVOICE_API_KEY` env var.",
+        description="Picovoice diarization pipeline. Requires API key from https://www.picovoice.ai/. Set `PICOVOICE_ACCESS_KEY` env var.",
     )
 
     PipelineRegistry.register_alias(
@@ -205,7 +205,7 @@ def register_pipeline_aliases() -> None:
             "batch_size": 16,
             "threads": 8,
         },
-        description="WhisperX diarzed transcription pipeline from https://github.com/m-bain/whisperX running with the large-v3-turbo model",
+        description="WhisperX diarized transcription pipeline from https://github.com/m-bain/whisperX running with the large-v3-turbo model",
     )
 
     PipelineRegistry.register_alias(
